@@ -34,10 +34,14 @@ const App = (() => {
   const top = () => `<header class="top"><a href="#home" class="brand">${pic('waving-hand')}Headway Beginner</a><button class="btn ghost lock">Khóa lại</button></header>`;
   const foot = `<footer class="foot"><p>Trang tự học cá nhân. Bài tập được soạn lại theo trình tự Headway Beginner 5th edition. Audio và video thuộc bản quyền Oxford University Press. Hình minh họa: Fluent Emoji của Microsoft, giấy phép MIT.</p></footer>`;
 
+  // Unit list drawn like the Student's Book contents: number column, title bar with page, photo
+  const PAGE = [7, 15, 23, 31, 41, 51, 61, 71, 81, 91, 101, 111, 121, 131];
+  const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5.5 12h11M12 6.5l5.5 5.5-5.5 5.5" fill="none" stroke="var(--g)" stroke-width="3"/></svg>';
   function home() {
     const next = data.units.find(u => unitPct(u) < 100) || data.units[0], started = Object.keys(prog).length > 0;
     root.innerHTML = `${top()}<main><section class="hero" style="--c:#ffd23f"><div class="htext"><h1>Nói tiếng Anh từ câu chào đầu tiên</h1><p>14 unit, mỗi unit học Student’s Book trước rồi luyện Workbook. Nghe, làm bài và nói ngay trên trang.</p><a class="btn big" href="#u${next.n}-sb">${started ? 'Học tiếp' : 'Bắt đầu'} Unit ${next.n}</a></div><div class="hart">${Scene.draw({ bg: 'city', alt: 'Bạn bè gặp nhau trên phố', it: [['bus', 560, 250, 150], ['woman-raising-hand', 210, 200, 170], ['man-raising-hand', 390, 205, 165], ['bicycle', 60, 280, 110], ['dog-face', 340, 320, 66]], say: [[120, 110, 'How are you?'], [430, 110, 'Fine, thanks!', '#ffd23f', -1]] })}</div></section>
-      <section class="wrap"><h2>Lộ trình 14 unit</h2><div class="units">${data.units.map(u => { const p = unitPct(u); return `<article class="ucard" style="--c:${u.c};--t:${u.t}"><a class="uart" href="#u${u.n}-sb" aria-label="Unit ${u.n}">${Scene.draw(u.scene)}</a><div class="ubody"><p class="uno">Unit ${u.n}</p><h3>${esc(u.en)}</h3><p>${esc(u.vi)}</p><div class="bar"><i style="width:${p}%"></i></div><p class="pc">${p ? `Đã xong ${p}%` : 'Chưa học'}</p><p class="steps"><a href="#u${u.n}-sb">Student’s Book</a><a href="#u${u.n}-wb">Workbook</a></p></div></article>`; }).join('')}</div></section></main>${foot}`;
+      <section class="wrap"><h2>Lộ trình 14 unit</h2><div class="units">${data.units.map(u => { const p = unitPct(u); return `<article class="ucard ${u.n % 2 ? 'gr' : 'li'}"><p class="unum">${u.n}</p><h3><a href="#u${u.n}-sb">${esc(u.en)}<span class="upg">${ARROW}p${PAGE[u.n - 1]}</span></a></h3><a class="uart" href="#u${u.n}-sb" tabindex="-1" aria-hidden="true"><img data-pic="t${u.n}" alt=""></a><div class="ubody"><p>${esc(u.vi)}</p><div class="bar"><i style="width:${p}%"></i></div><p class="pc">${p ? `Đã xong ${p}%` : 'Chưa học'}</p><p class="steps"><a href="#u${u.n}-sb">Student’s Book</a><a href="#u${u.n}-wb">Workbook</a></p></div></article>`; }).join('')}</div></section></main>${foot}`;
+    root.querySelectorAll('[data-pic]').forEach(i => Vault.media(i.dataset.pic).then(s => { i.src = s; }, () => {}));
     repaint = () => {};
   }
 
