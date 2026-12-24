@@ -5,7 +5,7 @@ const Media = (() => {
     h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; },
   };
   let live = null;
-  const stopOthers = m => { if (live && live !== m) live.pause(); live = m; try { speechSynthesis.cancel(); } catch {} };
+  const stopOthers = m => { if (m) word?.pause(); if (live && live !== m) live.pause(); live = m; try { speechSynthesis.cancel(); } catch {} };
   const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); e.target._load?.(); } }), { rootMargin: '300px' });
   const mmss = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
   const RATES = [1, .85, .7, 1.2];
@@ -64,6 +64,21 @@ const Media = (() => {
     } catch { done?.(); }
   }
 
+  // A word read by a speaker: all words of a unit are in one track, at = [start, length] in seconds.
+  const tracks = new Map(); let word, timer;
+  async function clip(id, at, done) {
+    if (live) live.pause();
+    try { speechSynthesis.cancel(); } catch {}
+    clearTimeout(timer); word?.pause(); word?.done?.();
+    if (!tracks.has(id)) { const a = new Audio(); a.preload = 'auto'; tracks.set(id, a); a.ready = Vault.media(id).then(u => new Promise((ok, no) => { a.onloadedmetadata = ok; a.onerror = no; a.src = u; })); a.ready.catch(() => tracks.delete(id)); }
+    const a = word = tracks.get(id); a.done = done;
+    const end = () => { a.pause(); a.done?.(); a.done = null; };
+    try {
+      await a.ready; if (word !== a || a.done !== done) return;
+      a.currentTime = at[0]; await a.play(); if (a.done === done) timer = setTimeout(end, at[1] * 1000 + 60);
+    } catch { if (a.done === done) end(); }
+  }
+
   function recorder() {
     const el = h('<div class="rec"><button class="btn ghost"><img src="img/ic/studio-microphone.svg" alt="">Ghi âm giọng của mình</button><audio controls hidden></audio></div>');
     const b = el.firstElementChild, au = el.lastElementChild; let mr;
@@ -80,6 +95,6 @@ const Media = (() => {
     };
     return el;
   }
-  const stop = () => { live?.pause(); live = null; try { speechSynthesis.cancel(); } catch {} };
-  return { audio, video, say, recorder, stop };
+  const stop = () => { live?.pause(); live = null; clearTimeout(timer); word?.pause(); try { speechSynthesis.cancel(); } catch {} };
+  return { audio, video, say, clip, recorder, stop };
 })();

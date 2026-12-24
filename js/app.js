@@ -71,7 +71,8 @@ const App = (() => {
   const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   let target;   // where to scroll once the other book has been drawn
   const visit = (u, bk, id, now) => { if (bk === now) return goTo(id); target = id; location.hash = `#u${u.n}-${bk}`; };
-  const wordlist = u => `<section class="wrap words" id="words"><header><h2>New words</h2><p>Từ mới của Unit ${u.n}, xếp theo từng phần. Bấm vào từ để nghe, rồi chép vào vở của bạn.</p></header>${u.words.map(([i, l]) => `<div class="wg"><h3>${esc(u.sb[i].t)}<small>trang ${esc(u.sb[i].p)}</small></h3><ul>${l.map(([en, vi]) => `<li><button><b lang="en">${esc(en)}</b><span>${esc(vi)}</span></button></li>`).join('')}</ul></div>`).join('')}</section>`;
+  const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const wordlist = u => `<section class="wrap words" id="words"><header><h2>New words</h2><p>Từ mới của Unit ${u.n}, xếp theo từng phần. Từ có hình loa bấm vào là nghe được giọng đọc thật cắt từ audio và video của giáo trình. Nghe rồi chép vào vở của bạn.</p></header>${u.words.map(([i, l]) => `<div class="wg"><h3>${esc(u.sb[i].t)}<small>trang ${esc(u.sb[i].p)}</small></h3><ul>${l.map(([en, vi]) => `<li>${u.voice?.[en] ? `<button><b lang="en">${esc(en)}</b><span>${esc(vi)}</span>${SPK}</button>` : `<div><b lang="en">${esc(en)}</b><span>${esc(vi)}</span></div>`}</li>`).join('')}</ul></div>`).join('')}</section>`;
 
   function book(u, bk) {
     const parts = u[bk], prev = bk === 'wb' ? [`#u${u.n}-sb`, 'Student’s Book'] : u.n > 1 ? [`#u${u.n - 1}-wb`, `Unit ${u.n - 1} Workbook`] : null;
@@ -92,7 +93,10 @@ const App = (() => {
       box.append(el);
     });
     root.querySelectorAll('.jump button').forEach(b => b.onclick = () => goTo('part' + b.dataset.i));
-    root.querySelectorAll('.words button').forEach(b => b.onclick = () => Media.say(b.querySelector('b').textContent));
+    root.querySelectorAll('.words button').forEach(b => b.onclick = () => {
+      const at = u.voice[b.querySelector('b').textContent];
+      b.classList.add('on'); Media.clip('n' + u.n, at, () => b.classList.remove('on'));
+    });
     const list = root.querySelector('.tracks');
     root.querySelectorAll('.path button').forEach(b => b.onclick = () => {
       const k = b.dataset.go, open = list.dataset.k === k && !list.hidden;
