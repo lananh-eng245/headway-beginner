@@ -40,7 +40,7 @@ const Vault = (() => {
     try { return await start(b64(s)); } catch { return null; }
   }
   const urls = {};
-  // id such as s1-01 (Student's Book), w1-02 (Workbook) or v1 (video)
+  // id such as s1-01 (Student's Book track 1.1) or v1 (video)
   function media(id) {
     return urls[id] ??= (async () => {
       const m = index.media[id];

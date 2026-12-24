@@ -3,7 +3,7 @@ const Ex = (() => {
   const { h, esc, SPK } = UI;
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
   // '@10.5' is a picture cut from the book; it is decrypted when it comes near the screen
-  const photo = (r, c = '') => { const id = 'i' + r.slice(1).replace(/\W/g, '_'), [w, h] = Vault.size(id) || [4, 3]; return `<img class="ph ${c}" data-pic="${id}" width="${w}" height="${h}" alt="Hình trong sách, trang ${/\d+/.exec(r)[0]}">`; };
+  const photo = (r, c = '') => { const id = 'i' + r.slice(1).replace(/\W/g, '_'), [w, h] = Vault.size(id) || [4, 3]; return `<img class="ph ${c}" data-pic="${id}" width="${w}" height="${h}" alt="Picture from the book, page ${/\d+/.exec(r)[0]}">`; };
   const pic = (n, c = '') => n[0] === '@' ? photo(n, c) : `<img class="${c}" src="img/ic/${n}.svg" alt="" loading="lazy">`;
   const norm = s => String(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/[.,!?;:"“”]/g, '').replace(/\s+/g, ' ').trim();
   const LONG = [["i'm", 'i am'], ["he's", 'he is'], ["she's", 'she is'], ["it's", 'it is'], ["you're", 'you are'], ["we're", 'we are'], ["they're", 'they are'], ["isn't", 'is not'], ["aren't", 'are not'], ["don't", 'do not'], ["doesn't", 'does not'], ["didn't", 'did not'], ["can't", 'cannot'], ["wasn't", 'was not'], ["weren't", 'were not'], ["i'd", 'i would'], ["what's", 'what is'], ["where's", 'where is'], ["who's", 'who is'], ["there's", 'there is']];
@@ -14,6 +14,29 @@ const Ex = (() => {
 
   // "3: text" keeps the number used in the recording
   const numbered = (li, t) => { const g = /^(@\S+) /.exec(t); if (g) { li.classList.add('hasph'); li.insertAdjacentHTML('afterbegin', photo(g[1])); t = t.slice(g[0].length); } const m = /^(\d+)[:.] /.exec(t); if (!m) return t; li.value = +m[1]; return t.slice(m[0].length); };
+
+  // Drags a word chip inside its question (mouse, finger or pen). A short press stays a tap.
+  function grab(e, chip, li, drop, cancel) {
+    if (e.button) return;
+    const [ln, po] = li.children, x0 = e.clientX, y0 = e.clientY, id = e.pointerId, box = chip.getBoundingClientRect(), stop = new AbortController();
+    let fly, gap;
+    const on = (t, f) => addEventListener(t, ev => { if (ev.pointerId === id) f(ev); }, { signal: stop.signal });
+    const end = ok => { stop.abort(); if (!fly) return; fly.remove(); ok ? drop() : cancel(); };
+    on('pointermove', ev => {
+      const x = ev.clientX, y = ev.clientY;
+      if (!fly) {
+        if (Math.hypot(x - x0, y - y0) < 6) return;
+        fly = chip.cloneNode(true); fly.classList.add('fly'); fly.style.width = box.width + 'px'; document.body.append(fly);
+        gap = chip.cloneNode(true); gap.classList.add('gap'); chip.after(gap); chip.classList.add('gone'); li.setPointerCapture(id);
+      }
+      fly.style.transform = `translate(${box.left + x - x0}px,${box.top + y - y0}px)`;
+      const a = ln.getBoundingClientRect(), b = po.getBoundingClientRect();
+      if (y > (po.childElementCount ? (a.bottom + b.top) / 2 : a.bottom + 14)) return gap.parentNode !== po && po.append(gap);
+      const next = [...ln.children].find(c => { if (c === gap || c === chip) return; const q = c.getBoundingClientRect(); return y < q.top || (y <= q.bottom && x < q.left + q.width / 2); });
+      if (gap.parentNode !== ln || (next ? next.previousElementSibling !== gap : ln.lastElementChild !== gap)) ln.insertBefore(gap, next || null);
+    });
+    on('pointerup', () => end(true)); on('pointercancel', () => end(false));
+  }
 
   // Each builder gets (data, key, saved) and returns {body, read, mark(show), clear}
   const kinds = {
@@ -27,7 +50,7 @@ const Ex = (() => {
         t = numbered(li, t);
         t.split(/(\[[^\]]+\])/).forEach(p => {
           if (p[0] !== '[') return li.insertAdjacentHTML('beforeend', md(p));
-          const ans = p.slice(1, -1), i = h(`<input type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Ô trống">`);
+          const ans = p.slice(1, -1), i = h(`<input type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Gap">`);
           i.style.width = Math.max(4.5, Math.max(...ans.split('|').map(a => a.length)) * .72 + 2) + 'em';
           i.value = sv?.[fields.length] ?? ''; fields.push({ i, ans }); li.append(i, h('<em class="fix"></em>'));
         });
@@ -49,7 +72,7 @@ const Ex = (() => {
     pic({ items }, key, sv) {
       const body = h('<div class="pics"></div>'), f = [];
       items.forEach(([ic, ans, n], k) => {
-        const c = h(`<label class="pcard"><span class="pstack">${pic(ic).repeat(n || 1)}</span><input type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Tranh ${k + 1}"><em class="fix"></em></label>`);
+        const c = h(`<label class="pcard"><span class="pstack">${pic(ic).repeat(n || 1)}</span><input type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Picture ${k + 1}"><em class="fix"></em></label>`);
         const i = c.querySelector('input'); i.value = sv?.[k] ?? ''; f.push({ i, ans }); body.append(c);
       });
       return {
@@ -63,7 +86,7 @@ const Ex = (() => {
       items.forEach(([q, ...op], k) => {
         const li = h(`<li><p></p><div class="opts"></div></li>`);
         li.querySelector('p').innerHTML = md(numbered(li, q));
-        const list = op.length === 2 && op.includes('Đúng') ? ['Đúng', 'Sai'] : mix(op, key + k);
+        const list = op.length === 2 && op.includes('True') ? ['True', 'False'] : mix(op, key + k);
         list.forEach(o => { const b = h(`<button type="button" class="opt" aria-pressed="${v[k] === o}">${esc(o)}</button>`); b.onclick = () => { v[k] = o; [...li.querySelectorAll('.opt')].forEach(x => { x.setAttribute('aria-pressed', x === b); x.classList.remove('ok', 'no'); }); body.dispatchEvent(new Event('input', { bubbles: true })); }; li.querySelector('.opts').append(b); });
         rows.push({ li, a: op[0] }); body.append(li);
       });
@@ -77,9 +100,9 @@ const Ex = (() => {
     match({ items }, key, sv) {  // tap left, then tap right
       const body = h('<div class="match"><div></div><div></div></div>'), [L, R] = body.children, v = items.map((_, k) => sv?.[k] ?? null);
       let cur = null;
-      const right = mix(items.map(i => i[1]), key), side = t => /^[:@]/.test(t) ? pic(t.replace(/^:/, ''), 'mic') : esc(t);
-      const lb = items.map(([a], k) => { const b = h(`<button type="button"><i></i><span>${side(a)}</span></button>`); b.onclick = () => { cur = cur === k ? null : k; draw(); }; L.append(b); return b; });
-      const rb = right.map(t => { const b = h(`<button type="button"><i></i><span>${side(t)}</span></button>`); b.onclick = () => { if (cur == null) cur = v.indexOf(t) >= 0 ? v.indexOf(t) : v.indexOf(null); if (cur < 0) return; v.forEach((x, i) => { if (x === t) v[i] = null; }); v[cur] = t; cur = v.indexOf(null); if (cur < 0) cur = null; draw(); body.dispatchEvent(new Event('input', { bubbles: true })); }; R.append(b); return b; });
+      const right = mix(items.map(i => i[1]), key), side = t => /^(:|@.)/.test(t) ? pic(t.replace(/^:/, ''), 'mic') : esc(t) + (Media.has(t) ? SPK : ''), hear = t => { if (Media.has(t)) Media.say(t); };
+      const lb = items.map(([a], k) => { const b = h(`<button type="button"><i></i><span>${side(a)}</span></button>`); b.onclick = () => { hear(a); cur = cur === k ? null : k; draw(); }; L.append(b); return b; });
+      const rb = right.map(t => { const b = h(`<button type="button"><i></i><span>${side(t)}</span></button>`); b.onclick = () => { hear(t); if (cur == null) cur = v.indexOf(t) >= 0 ? v.indexOf(t) : v.indexOf(null); if (cur < 0) return; v.forEach((x, i) => { if (x === t) v[i] = null; }); v[cur] = t; cur = v.indexOf(null); if (cur < 0) cur = null; draw(); body.dispatchEvent(new Event('input', { bubbles: true })); }; R.append(b); return b; });
       function draw() {
         lb.forEach((b, k) => { b.className = (cur === k ? 'cur ' : '') + (v[k] != null ? 'set' : ''); b.firstElementChild.textContent = k + 1; });
         rb.forEach((b, j) => { const k = v.indexOf(right[j]); b.className = k >= 0 ? 'set' : ''; b.firstElementChild.textContent = k >= 0 ? k + 1 : ''; });
@@ -100,7 +123,8 @@ const Ex = (() => {
           ln.className = 'line'; fx.textContent = ''; ln.replaceChildren(...pickd.map(i => chip(i, () => pickd.splice(pickd.indexOf(i), 1))));
           po.replaceChildren(...ids.filter(i => !pickd.includes(i)).map(i => chip(i, () => pickd.push(i))));
         };
-        const chip = (i, f) => { const b = h(`<button type="button" class="chip">${esc(words[i])}</button>`); b.onclick = () => { f(); draw(); body.dispatchEvent(new Event('input', { bubbles: true })); }; return b; };
+        const changed = () => { draw(); body.dispatchEvent(new Event('input', { bubbles: true })); };
+        const chip = (i, f) => { const b = h(`<button type="button" class="chip" data-i="${i}">${esc(words[i])}</button>`); b.onclick = () => { f(); changed(); }; b.onpointerdown = e => grab(e, b, li, () => { pickd.splice(0, Infinity, ...[...ln.children].filter(c => !c.classList.contains('gone')).map(c => +c.dataset.i)); changed(); }, draw); return b; };
         draw(); rows.push({ ln, fx, ans, pickd, draw, words }); body.append(li);
       });
       return {
@@ -130,11 +154,11 @@ const Ex = (() => {
 
   function checked(b, key) {
     const sv = App.saved(key), k = kinds[b.k](b, key, sv?.v);
-    const el = h(`<section class="ex"><h4>${md(b.t)}</h4><div class="acts"><button class="btn check">Kiểm tra</button><button class="btn ghost show" hidden>Xem đáp án</button><button class="btn ghost again" hidden>Làm lại</button><span class="score"></span></div></section>`);
+    const el = h(`<section class="ex"><h4>${md(b.t)}</h4><div class="acts"><button class="btn check">Check</button><button class="btn ghost show" hidden>Show answers</button><button class="btn ghost again" hidden>Try again</button><span class="score"></span></div></section>`);
     el.insertBefore(k.body, el.lastElementChild);
     const [c, s, a] = el.querySelectorAll('.btn'), sc = el.querySelector('.score');
-    const result = n => { sc.innerHTML = `${pic(n === k.n ? 'star-struck' : n >= k.n / 2 ? 'smiling-face-with-smiling-eyes' : 'flexed-biceps')}<b>${n}/${k.n}</b> ${n === k.n ? 'Tuyệt vời!' : n >= k.n / 2 ? 'Gần đúng hết rồi!' : 'Nghe lại rồi thử lần nữa nhé.'}`; s.hidden = n === k.n; a.hidden = false; };
-    c.onclick = () => { if (k.empty()) { sc.textContent = 'Bạn làm thử ít nhất một câu nhé.'; return; } const v = JSON.parse(JSON.stringify(k.read())), n = k.mark(false); result(n); App.save(key, { v, s: n, n: k.n }); };
+    const result = n => { sc.innerHTML = `${pic(n === k.n ? 'star-struck' : n >= k.n / 2 ? 'smiling-face-with-smiling-eyes' : 'flexed-biceps')}<b>${n}/${k.n}</b> ${n === k.n ? 'Excellent!' : n >= k.n / 2 ? 'Nearly there!' : 'Have another look, then try again.'}`; s.hidden = n === k.n; a.hidden = false; };
+    c.onclick = () => { if (k.empty()) { sc.textContent = 'Try at least one first.'; return; } const v = JSON.parse(JSON.stringify(k.read())), n = k.mark(false); result(n); App.save(key, { v, s: n, n: k.n }); };
     s.onclick = () => { k.mark(true); s.hidden = true; };
     a.onclick = () => { k.clear(); sc.textContent = ''; s.hidden = a.hidden = true; App.save(key, { v: null }); };
     k.body.addEventListener('input', () => { sc.textContent = ''; App.save(key, { v: JSON.parse(JSON.stringify(k.read())) }); });
@@ -145,13 +169,13 @@ const Ex = (() => {
   const free = {
     note: b => h(`<aside class="note">${pic('light-bulb')}<div><h4>${md(b.t)}</h4>${b.rows.map(r => Array.isArray(r) ? `<p class="nrow">${r.map(c => `<span>${md(c)}</span>`).join('')}</p>` : `<p>${md(r)}</p>`).join('')}</div></aside>`),
     cards(b) {
-      const el = h(`<section class="ex"><h4>${md(b.t || 'Chạm vào thẻ để xem nghĩa')}</h4><div class="cards">${b.items.map(([w, vi, i]) => `<button type="button" class="card">${pic(i)}<b>${esc(w)}${Media.has(w) ? SPK : ''}</b><span>${esc(vi)}</span></button>`).join('')}</div></section>`);
+      const el = h(`<section class="ex"><h4>${md(b.t || 'Tap a card to see the meaning')}</h4><div class="cards">${b.items.map(([w, vi, i]) => `<button type="button" class="card">${pic(i)}<b>${esc(w)}${Media.has(w) ? SPK : ''}</b><span lang="vi">${esc(vi)}</span></button>`).join('')}</div></section>`);
       el.querySelectorAll('.card').forEach((c, k) => c.onclick = () => { c.classList.toggle('flip'); Media.say(b.items[k][0]); });
       return el;
     },
     talk(b, key) {
       const who = [...new Set(b.lines.map(l => l[0]))], some = b.lines.some(l => Media.has(l[1]));
-      const el = h(`<section class="ex talk"><h4>${md(b.t)}</h4><p class="roles">Đóng vai: ${who.map(w => `<button type="button" class="chip" aria-pressed="false">${esc(w)}</button>`).join('')}${some ? '<button type="button" class="btn ghost playall">Luyện cả đoạn</button>' : ''}</p><p class="tip">${some ? 'Câu có hình loa là giọng thật cắt từ audio của sách. Đến câu không có loa, bạn đọc to nhé.' : 'Đoạn này không có trong audio của sách, bạn đọc to từng câu nhé.'}</p><div class="chat">${b.lines.map(([w, t]) => `<div class="msg m${who.indexOf(w) % 2}" data-w="${esc(w)}"><b>${esc(w)}</b><button type="button"${Media.has(t) ? '' : ' disabled'}><span>${esc(t)}</span>${Media.has(t) ? SPK : ''}</button></div>`).join('')}</div></section>`);
+      const el = h(`<section class="ex talk"><h4>${md(b.t)}</h4><p class="roles">Play a part: ${who.map(w => `<button type="button" class="chip" aria-pressed="false">${esc(w)}</button>`).join('')}${some ? '<button type="button" class="btn ghost playall">Practise it all</button>' : ''}</p><p class="tip">${some ? 'Lines with a speaker are real voices from the course audio. Read the other lines aloud yourself.' : 'This conversation isn’t in the course audio. Read each line aloud.'}</p><div class="chat">${b.lines.map(([w, t]) => `<div class="msg m${who.indexOf(w) % 2}" data-w="${esc(w)}"><b>${esc(w)}</b><button type="button"${Media.has(t) ? '' : ' disabled'}><span>${esc(t)}</span>${Media.has(t) ? SPK : ''}</button></div>`).join('')}</div></section>`);
       const ms = [...el.querySelectorAll('.msg')];
       const hide = (m, on, i) => { m.classList.toggle('hide', on); m.lastElementChild.disabled = !on && !Media.has(b.lines[i][1]); };   // a silent line can be tapped only to uncover it
       ms.forEach((m, i) => m.lastElementChild.onclick = () => { hide(m, false, i); Media.say(b.lines[i][1]); });
@@ -159,23 +183,23 @@ const Ex = (() => {
       const all = el.querySelector('.playall');
       if (all) all.onclick = () => {
         if (all.classList.contains('on')) return Media.stop();
-        Media.run(b.lines.map(l => l[1]), i => { ms.forEach((m, j) => m.classList.toggle('now', i === j)); all.classList.toggle('on', i >= 0); all.textContent = i < 0 ? 'Luyện cả đoạn' : 'Dừng'; });
+        Media.run(b.lines.map(l => l[1]), i => { ms.forEach((m, j) => m.classList.toggle('now', i === j)); all.classList.toggle('on', i >= 0); all.textContent = i < 0 ? 'Practise it all' : 'Stop'; });
         App.save(key, { done: 1 });
       };
       el.append(Media.recorder());
       return el;
     },
     speak(b, key) {
-      const el = h(`<section class="ex speak"><h4>${md(b.t)}</h4><ul>${b.items.map(q => `<li>${pic('speech-balloon')}${Media.has(q) ? `<button type="button">${esc(q)}${SPK}</button>` : `<span>${esc(q)}</span>`}</li>`).join('')}</ul>${b.hint ? `<details><summary>Gợi ý trả lời</summary><p>${md(b.hint)}</p></details>` : ''}</section>`);
+      const el = h(`<section class="ex speak"><h4>${md(b.t)}</h4><ul>${b.items.map(q => `<li>${pic('speech-balloon')}${Media.has(q) ? `<button type="button">${esc(q)}${SPK}</button>` : `<span>${esc(q)}</span>`}</li>`).join('')}</ul>${b.hint ? `<details><summary>Example answer</summary><p>${md(b.hint)}</p></details>` : ''}</section>`);
       el.querySelectorAll('li button').forEach(x => x.onclick = () => Media.say(x.textContent));
-      const d = h('<button class="btn">Mình nói xong rồi</button>'); const mark = () => { d.textContent = 'Đã luyện nói'; d.classList.add('done'); };
+      const d = h('<button class="btn">I’ve said it</button>'); const mark = () => { d.textContent = 'Done'; d.classList.add('done'); };
       if (App.saved(key)?.done) mark(); d.onclick = () => { mark(); App.save(key, { done: 1 }); };
       el.append(Media.recorder(), d);
       return el;
     },
     write(b, key) {
-      const el = h(`<section class="ex"><h4>${md(b.t)}</h4><textarea rows="6" placeholder="${esc(b.start)}" aria-label="Bài viết"></textarea><p class="wc"></p><details><summary>Xem bài mẫu</summary><p>${md(b.model)}</p></details></section>`);
-      const t = el.querySelector('textarea'), w = el.querySelector('.wc'), n = () => { const c = t.value.trim().split(/\s+/).filter(Boolean).length; w.textContent = c ? `${c} từ, đã tự lưu` : ''; return c; };
+      const el = h(`<section class="ex"><h4>${md(b.t)}</h4><textarea rows="6" placeholder="${esc(b.start)}" aria-label="Your writing"></textarea><p class="wc"></p><details><summary>See an example</summary><p>${md(b.model)}</p></details></section>`);
+      const t = el.querySelector('textarea'), w = el.querySelector('.wc'), n = () => { const c = t.value.trim().split(/\s+/).filter(Boolean).length; w.textContent = c ? `${c} ${c === 1 ? 'word' : 'words'}, saved` : ''; return c; };
       t.value = App.saved(key)?.v || ''; n(); t.oninput = () => App.save(key, { v: t.value, done: n() >= 8 ? 1 : 0 });
       return el;
     },

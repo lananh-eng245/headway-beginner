@@ -12,20 +12,20 @@ const Media = (() => {
   const RATES = [1, .85, .7, 1.2];
 
   function audio(id, cap) {
-    const book = id[0] === 's' ? 'Student’s Book' : 'Workbook', no = id.slice(1).replace('-0', '.').replace('-', '.');
-    const el = h(`<div class="player"><button class="pp" aria-label="Phát ${book} ${no}"><img src="img/ic/play-button.svg" alt=""></button>
-      <div class="pinfo"><b>${esc(cap || 'Nghe')}</b><small>Audio ${no}</small><input type="range" min="0" max="1000" value="0" aria-label="Vị trí"><span class="time">0:00</span></div>
-      <button class="mini back">−3s</button><button class="mini rate">1×</button><button class="mini loop" aria-pressed="false">Lặp</button></div>`);
+    const book = 'Student’s Book', no = id.slice(1).replace('-0', '.').replace('-', '.');
+    const el = h(`<div class="player"><button class="pp" aria-label="Play ${book} ${no}"><img src="img/ic/play-button.svg" alt=""></button>
+      <div class="pinfo"><b>${esc(cap || 'Listen')}</b><small>Audio ${no}</small><input type="range" min="0" max="1000" value="0" aria-label="Position"><span class="time">0:00</span></div>
+      <button class="mini back">−3s</button><button class="mini rate">1×</button><button class="mini loop" aria-pressed="false">Loop</button></div>`);
     const a = new Audio(), pp = el.querySelector('.pp'), im = pp.firstElementChild, r = el.querySelector('input'), tm = el.querySelector('.time');
     a.preload = 'auto';
-    const load = () => Vault.media(id).then(u => { if (!a.src) a.src = u; }, () => { tm.textContent = 'Không tải được, bấm để thử lại'; throw 0; });
+    const load = () => Vault.media(id).then(u => { if (!a.src) a.src = u; }, () => { tm.textContent = 'Didn’t load. Tap to try again'; throw 0; });
     el._load = () => load().catch(() => {});
     seen.observe(el);
     pp.onclick = async () => {
       if (!a.paused) return a.pause();
       stopOthers(a);
       if (!a.src) { el.classList.add('busy'); try { await load(); } catch { return; } finally { el.classList.remove('busy'); } }
-      a.play().catch(() => { tm.textContent = 'Bấm lần nữa để nghe'; });
+      a.play().catch(() => { tm.textContent = 'Tap again to listen'; });
     };
     a.onplay = a.onpause = () => { im.src = `img/ic/${a.paused ? 'play' : 'pause'}-button.svg`; el.classList.toggle('on', !a.paused); };
     a.ontimeupdate = () => { if (a.duration) r.value = a.currentTime / a.duration * 1000; tm.textContent = `${mmss(a.currentTime)} / ${mmss(a.duration)}`; };
@@ -39,14 +39,14 @@ const Media = (() => {
   }
 
   function video(id, cap) {
-    const el = h(`<figure class="video"><button class="vgo"><img src="img/ic/clapper-board.svg" alt=""><b>${esc(cap)}</b><span>Bấm để mở video</span></button></figure>`);
+    const el = h(`<figure class="video"><button class="vgo"><img src="img/ic/clapper-board.svg" alt=""><b>${esc(cap)}</b><span>Tap to open the video</span></button></figure>`);
     el.firstElementChild.onclick = async e => {
-      const b = e.currentTarget; b.querySelector('span').textContent = 'Đang mở video…'; b.disabled = true;
+      const b = e.currentTarget; b.querySelector('span').textContent = 'Opening the video…'; b.disabled = true;
       try {
         const v = h('<video controls playsinline></video>');
         v.src = await Vault.media(id); v.onplay = () => stopOthers(v);
         b.replaceWith(v); v.play().catch(() => {});
-      } catch { b.disabled = false; b.querySelector('span').textContent = 'Không mở được, bấm để thử lại'; }
+      } catch { b.disabled = false; b.querySelector('span').textContent = 'Didn’t open. Tap to try again'; }
     };
     return el;
   }
@@ -88,7 +88,7 @@ const Media = (() => {
   }
 
   function recorder() {
-    const el = h('<div class="rec"><button class="btn ghost"><img src="img/ic/studio-microphone.svg" alt="">Ghi âm giọng của mình</button><audio controls hidden></audio></div>');
+    const el = h('<div class="rec"><button class="btn ghost"><img src="img/ic/studio-microphone.svg" alt="">Record my voice</button><audio controls hidden></audio></div>');
     const b = el.firstElementChild, au = el.lastElementChild; let mr;
     const label = t => { b.lastChild.textContent = t; };
     b.onclick = async () => {
@@ -97,9 +97,9 @@ const Media = (() => {
         const st = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [];
         stopOthers(null);
         mr = new MediaRecorder(st); mr.ondataavailable = e => parts.push(e.data);
-        mr.onstop = () => { st.getTracks().forEach(t => t.stop()); au.src = URL.createObjectURL(new Blob(parts, { type: mr.mimeType })); au.hidden = false; b.classList.remove('live'); label('Ghi âm lại'); };
-        mr.start(); b.classList.add('live'); label('Đang ghi, bấm để dừng');
-      } catch { label('Chưa mở được micro, bạn cứ nói to nhé'); }
+        mr.onstop = () => { st.getTracks().forEach(t => t.stop()); au.src = URL.createObjectURL(new Blob(parts, { type: mr.mimeType })); au.hidden = false; b.classList.remove('live'); label('Record again'); };
+        mr.start(); b.classList.add('live'); label('Recording. Tap to stop');
+      } catch { label('No microphone here. Just say it aloud'); }
     };
     return el;
   }

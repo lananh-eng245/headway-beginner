@@ -30,7 +30,7 @@ const Scene = (() => {
   };
   const bubble = (x, y, t, c = '#fff', tail = 1) => {
     const w = t.length * 15 + 44;
-    return `<g transform="translate(${x} ${y})"><path d="M${tail > 0 ? 34 : w - 54} 50l${tail > 0 ? -8 : 28} 30 ${tail > 0 ? 34 : 0} -30Z" fill="${c}"/><rect width="${w}" height="56" rx="28" fill="${c}"/><text x="${w / 2}" y="38" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="700" font-size="28" fill="#33264f">${t}</text></g>`;
+    return `<g transform="translate(${x} ${y})"><path d="M${tail > 0 ? 34 : w - 54} 50l${tail > 0 ? -8 : 28} 30 ${tail > 0 ? 34 : 0} -30Z" fill="${c}"/><rect width="${w}" height="56" rx="28" fill="${c}"/><text x="${w / 2}" y="38" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="700" font-size="28" fill="#1c3a1e">${t}</text></g>`;
   };
   function draw(s) {
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="${s.alt}">${bg[s.bg]()}${s.it.map(a => ic(...a)).join('')}${(s.say || []).map(a => bubble(...a)).join('')}</svg>`;
