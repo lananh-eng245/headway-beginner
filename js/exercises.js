@@ -40,19 +40,25 @@ const Ex = (() => {
 
   // Each builder gets (data, key, saved) and returns {body, read, mark(show), clear}
   const kinds = {
-    gap({ items, bank }, key, sv) {
+    gap({ items, bank, talk }, key, sv) {
       const fields = [];
       const body = h('<div></div>');
       if (bank) body.append(h(`<p class="bank">${mix(bank, key).map(w => `<button type="button" class="chip">${esc(w)}</button>`).join('')}</p>`));
-      const ol = h('<ol class="items"></ol>'); body.append(ol);
+      let ol = h(talk ? '<ul class="lines"></ul>' : '<ol class="items"></ol>'), who = '', names = [];
+      const wrap = talk && h(`<div class="convs${items.filter(t => t[0] === '#').length > 1 ? ' many' : ''}"></div>`); (wrap || body).append(ol); if (wrap) body.append(wrap);
       items.forEach(t => {
         const li = h('<li></li>');
-        t = numbered(li, t);
+        // A conversation: '# heading', '~ what happens', 'Name: line'
+        if (talk && t[0] === '#') { const g = /^# (?:(@\S+) )?(.*)$/.exec(t), c = h(`<section>${g[1] ? photo(g[1]) : ''}<h5>${esc(g[2])}</h5><ul class="lines"></ul></section>`); if (!ol.children.length) ol.remove(); wrap.append(c); ol = c.querySelector('ul'); who = ''; names = []; return; }
+        if (talk && t[0] === '~') { li.className = 'say'; li.innerHTML = md(t.slice(2)); ol.append(li); who = ''; return; }
+        if (talk) { const m = /^([^[]{1,30}?): /.exec(t); if (m) { if (!names.includes(m[1])) names.push(m[1]); li.innerHTML = `<b class="w${names.indexOf(m[1]) % 3}">${m[1] === who ? '' : esc(m[1])}</b>`; who = m[1]; t = t.slice(m[0].length); const sp = h('<span></span>'); li.append(sp); li.line = sp; } }
+        else t = numbered(li, t);
+        const to = li.line || li;
         t.split(/(\[[^\]]+\])/).forEach(p => {
-          if (p[0] !== '[') return li.insertAdjacentHTML('beforeend', md(p));
+          if (p[0] !== '[') return to.insertAdjacentHTML('beforeend', md(p));
           const ans = p.slice(1, -1), i = h(`<input type="text" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Gap">`);
           i.style.width = Math.max(4.5, Math.max(...ans.split('|').map(a => a.length)) * .72 + 2) + 'em';
-          i.value = sv?.[fields.length] ?? ''; fields.push({ i, ans }); li.append(i, h('<em class="fix"></em>'));
+          i.value = sv?.[fields.length] ?? ''; fields.push({ i, ans }); to.append(i, h('<em class="fix"></em>'));
         });
         ol.append(li);
       });
@@ -203,7 +209,7 @@ const Ex = (() => {
       t.value = App.saved(key)?.v || ''; n(); t.oninput = () => App.save(key, { v: t.value, done: n() >= 8 ? 1 : 0 });
       return el;
     },
-    read: b => h(`<article class="read"><h4>${md(b.t)}</h4><p>${esc(b.text)}</p></article>`),
+    read: b => h(`<article class="read"><h4>${md(b.t)}</h4>${b.text.split('\n').filter(x => x.trim()).map(x => `<p>${md(x)}</p>`).join('')}</article>`),
     figs: b => h(`<div class="figs n${b.ids.length}">${b.ids.map(i => photo(i)).join('')}</div>`),
     audio: b => Media.audio(b.id, b.c),
     video: b => Media.video(b.id, b.c),

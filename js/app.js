@@ -66,7 +66,7 @@ const App = (() => {
     video: line('<path d="M6.5 3.5v17l14-8.5z"/>'),
     words: line('<circle cx="4.5" cy="6" r="2"/><circle cx="4.5" cy="12" r="2"/><circle cx="4.5" cy="18" r="2"/><path d="M9.5 6H21M9.5 12H21M9.5 18H21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   };
-  const tracks = (u, k) => BOOKS.flatMap(bk => u[bk].flatMap(p => p.b.filter(b => b.k === k).map(b => [bk, b])));
+  const tracks = (u, k) => BOOKS.filter(bk => k !== 'audio' || bk === 'wb').flatMap(bk => u[bk].flatMap(p => p.b.filter(b => b.k === k).map(b => [bk, b])));
   const path = u => [['acts', 'Activities', 'Workbook exercises'], ['audio', 'Audio', `${tracks(u, 'audio').length} tracks`], ['video', 'Video', `${tracks(u, 'video').length} video`], ['words', 'Wordlist', `${u.words.reduce((n, g) => n + g[1].length, 0)} new words`]];
   const KEEP = '<p class="keep">Your progress is saved only in this browser on this device.</p>';
   const steps = u => `<section class="wrap path" aria-label="Steps"><h2>Your path through the Workbook</h2><ol>${path(u).map(([k, t, d]) => `<li><button data-go="${k}" ${k === 'audio' || k === 'video' ? 'aria-expanded="false"' : ''}><span class="pi">${ICON[k]}</span><b>${t}</b><small>${d}</small></button></li>`).join('')}</ol><div class="tracks" hidden></div>${KEEP}</section>`;

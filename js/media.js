@@ -12,9 +12,9 @@ const Media = (() => {
   const RATES = [1, .85, .7, 1.2];
 
   function audio(id, cap) {
-    const book = 'Student’s Book', no = id.slice(1).replace('-0', '.').replace('-', '.');
+    const book = id[0] === 'w' ? 'Workbook' : 'Student’s Book', no = id.slice(1).replace('-0', '.').replace('-', '.');
     const el = h(`<div class="player"><button class="pp" aria-label="Play ${book} ${no}"><img src="img/ic/play-button.svg" alt=""></button>
-      <div class="pinfo"><b>${esc(cap || 'Listen')}</b><small>Audio ${no}</small><input type="range" min="0" max="1000" value="0" aria-label="Position"><span class="time">0:00</span></div>
+      <div class="pinfo"><b>${esc(cap || 'Listen')}</b><small>${id[0] === 'w' ? 'Workbook audio' : 'Audio'} ${no}</small><input type="range" min="0" max="1000" value="0" aria-label="Position"><span class="time">0:00</span></div>
       <button class="mini back">−3s</button><button class="mini rate">1×</button><button class="mini loop" aria-pressed="false">Loop</button></div>`);
     const a = new Audio(), pp = el.querySelector('.pp'), im = pp.firstElementChild, r = el.querySelector('input'), tm = el.querySelector('.time');
     a.preload = 'auto';
