@@ -90,3 +90,5 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:600;min-height:44px;disp
 .pstack .ph{width:auto!important;max-width:100%;max-height:130px}.card .ph{width:auto;height:92px;max-width:100%;object-fit:cover}.match .ph.mic{width:auto;max-width:100%;max-height:96px;border-radius:12px}
 @media(max-width:520px){.figs .ph{max-height:300px}.figs:not(.n1):not(.n2) .ph{max-width:calc(50% - 7px)}.step>h3,.extra>h3{font-size:21px}}
 .items .hasph .ph{max-height:310px}.pics:has(.ph){grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+@media(min-width:520px){.items:has(.hasph){grid-template-columns:1fr 1fr;column-gap:28px;align-items:end}}
+@media(min-width:1050px){.items:has(.hasph:nth-child(6)){grid-template-columns:repeat(3,1fr)}}
