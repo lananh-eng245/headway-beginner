@@ -209,7 +209,11 @@ const Ex = (() => {
       t.value = App.saved(key)?.v || ''; n(); t.oninput = () => App.save(key, { v: t.value, done: n() >= 8 ? 1 : 0 });
       return el;
     },
-    read: b => h(`<article class="read"><h4>${md(b.t)}</h4>${b.text.split('\n').filter(x => x.trim()).map(x => `<p>${md(x)}</p>`).join('')}</article>`),
+    read: b => {
+      const el = h(`<article class="read"><h4>${md(b.t)}</h4>${b.text.split('\n').filter(x => x.trim()).map(x => `<p>${x.split(/(?=\{[\d.]*\})/).map(s => { const m = /^\{([\d.]*)\}/.exec(s); if (!m) return md(s); s = s.slice(m[0].length); return m[1] ? `<span class="kara" data-t="${m[1]}">${md(s.trimEnd())}</span>${/\s$/.test(s) ? ' ' : ''}` : md(s); }).join('')}</p>`).join('')}</article>`);
+      if (b.track) Media.follow(b.track, el);
+      return el;
+    },
     figs: b => h(`<div class="figs n${b.ids.length}">${b.ids.map(i => photo(i)).join('')}</div>`),
     audio: b => Media.audio(b.id, b.c),
     video: b => Media.video(b.id, b.c),

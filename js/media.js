@@ -11,6 +11,20 @@ const Media = (() => {
   const mmss = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
   const RATES = [1, .85, .7, 1.2];
 
+  // Reading texts change colour with their recording. Tapping a phrase plays from there.
+  const texts = new Map();
+  function follow(id, el) {
+    const ph = [...el.querySelectorAll('.kara')].map(s => ({ s, t: +s.dataset.t })).sort((a, b) => a.t - b.t);
+    ph.forEach((p, i) => { p.end = ph[i + 1]?.t ?? Infinity; p.s.onclick = () => { if (getSelection().toString()) return; const q = `.player[data-track="${id}"]`; (el.closest('.step')?.querySelector(q) || document.querySelector(q))?._go(p.t); }; });
+    texts.set(id, { el, ph });
+  }
+  function paint(id, a) {
+    const x = texts.get(id); if (!x?.el.isConnected) return;
+    const t = a.currentTime, on = t > 0 && !a.ended;
+    x.el.classList.toggle('sing', on);
+    x.ph.forEach(p => { const end = Math.min(p.end, a.duration || p.t + 4), k = on ? Math.max(0, Math.min(1, (t - p.t) / Math.max(.3, end - p.t - .25))) : 0; p.s.style.setProperty('--k', k * 100 + '%'); p.s.classList.toggle('now', on && t >= p.t && t < end); });
+  }
+
   function audio(id, cap) {
     const book = id[0] === 'w' ? 'Workbook' : 'Student’s Book', no = id.slice(1).replace('-0', '.').replace('-', '.');
     const el = h(`<div class="player"><button class="pp" aria-label="Play ${book} ${no}"><img src="img/ic/play-button.svg" alt=""></button>
@@ -27,6 +41,10 @@ const Media = (() => {
       if (!a.src) { el.classList.add('busy'); try { await load(); } catch { return; } finally { el.classList.remove('busy'); } }
       a.play().catch(() => { tm.textContent = 'Tap again to listen'; });
     };
+    const run = () => { paint(id, a); if (!a.paused) requestAnimationFrame(run); };
+    a.addEventListener('play', run); a.addEventListener('seeked', () => paint(id, a)); a.addEventListener('ended', () => paint(id, a));
+    el.dataset.track = id;
+    el._go = s => { const go = () => { a.currentTime = s; if (a.paused) pp.onclick(); }; if (a.readyState) return go(); load().then(() => a.readyState ? go() : a.addEventListener('loadedmetadata', go, { once: true }), () => {}); };
     a.onplay = a.onpause = () => { im.src = `img/ic/${a.paused ? 'play' : 'pause'}-button.svg`; el.classList.toggle('on', !a.paused); };
     a.ontimeupdate = () => { if (a.duration) r.value = a.currentTime / a.duration * 1000; tm.textContent = `${mmss(a.currentTime)} / ${mmss(a.duration)}`; };
     a.onloadedmetadata = a.ontimeupdate;
@@ -104,5 +122,5 @@ const Media = (() => {
     return el;
   }
   const stop = () => { bump(); live?.pause(); live = null; halt(true); };
-  return { audio, video, say, has, run, clip: (...a) => { bump(); clip(...a); }, use, recorder, stop };
+  return { follow, audio, video, say, has, run, clip: (...a) => { bump(); clip(...a); }, use, recorder, stop };
 })();

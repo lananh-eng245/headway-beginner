@@ -132,3 +132,4 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:600;min-height:44px;disp
 .lines .say{color:var(--soft);font-size:16px;line-height:1.55;border-left:4px solid var(--c);padding-left:12px}
 @media(min-width:900px){.convs.many{grid-template-columns:1fr 1fr;align-items:start}}
 @media(max-width:520px){.convs section,.convs>.lines{padding:14px 12px}.lines,.lines li:has(>b){grid-template-columns:minmax(0,1fr)}.lines li:has(>b){row-gap:0}.lines li>b:empty{display:none}}
+.kara{cursor:pointer;--k:0%}.sing .kara{background:linear-gradient(90deg,#c2410c var(--k),var(--ink) var(--k));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}.sing .kara.now{text-decoration:underline 3px #f3b48f;text-underline-offset:6px}
