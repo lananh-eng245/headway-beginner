@@ -79,3 +79,14 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:600;min-height:44px;disp
 .uhero .hart svg{min-height:0}
 @media(min-width:900px){.items:not(.order){grid-template-columns:1fr 1fr;column-gap:44px;align-items:start}}
 @media(max-width:520px){.tabs a{font-size:16px;gap:5px}.tabs small{font-size:13px}.player{flex-wrap:wrap}.pinfo{grid-template-columns:minmax(0,1fr) auto}.brand{font-size:19px}.top .btn{padding:6px 14px}.pinfo small{white-space:nowrap}}
+
+/* Book activities in order, then the extra practice */
+.step,.extra{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}.step+.step{border-top:2px dashed #33264f22;padding-top:26px}
+.step>h3,.extra>h3{display:flex;align-items:center;gap:12px;font-size:24px}.step>h3 i{flex:none;min-width:40px;height:40px;padding:0 10px;border-radius:12px;background:#4f9f3a;color:#fff;font-style:normal;display:grid;place-items:center;font-size:23px}
+.extra{background:#f6f3ff;border-radius:28px;padding:20px clamp(12px,2vw,26px) 26px;gap:26px}.extra>h3 img{width:38px}
+.ph{display:block;height:auto;border-radius:18px;background:var(--t)}.ph:not([src]){opacity:.5}
+.figs{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}.figs .ph{flex:0 1 auto;max-width:100%;max-height:430px;width:auto}.figs:not(.n1) .ph{max-width:calc(50% - 7px);max-height:320px}.figs.n3 .ph{max-width:calc(33.3% - 10px)}
+.items .hasph .ph{width:auto;max-width:100%;max-height:230px;margin-bottom:10px}.items .hasph{line-height:2.4}.items.quiz .hasph{line-height:1.65}
+.pstack .ph{width:auto!important;max-width:100%;max-height:130px}.card .ph{width:auto;height:92px;max-width:100%;object-fit:cover}.match .ph.mic{width:auto;max-width:100%;max-height:96px;border-radius:12px}
+@media(max-width:520px){.figs .ph{max-height:300px}.figs:not(.n1):not(.n2) .ph{max-width:calc(50% - 7px)}.step>h3,.extra>h3{font-size:21px}}
+.items .hasph .ph{max-height:310px}.pics:has(.ph){grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}

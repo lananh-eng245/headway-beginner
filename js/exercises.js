@@ -1,8 +1,10 @@
 // Turns lesson blocks into interactive exercises. Checked exercises report {score,total} to App.
 const Ex = (() => {
   const { h, esc } = UI;
-  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  const pic = (n, c = '') => `<img class="${c}" src="img/ic/${n}.svg" alt="" loading="lazy">`;
+  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  // '@10.5' is a picture cut from the book; it is decrypted when it comes near the screen
+  const photo = (r, c = '') => { const id = 'i' + r.slice(1).replace(/\W/g, '_'), [w, h] = Vault.size(id) || [4, 3]; return `<img class="ph ${c}" data-pic="${id}" width="${w}" height="${h}" alt="Hình trong sách, trang ${/\d+/.exec(r)[0]}">`; };
+  const pic = (n, c = '') => n[0] === '@' ? photo(n, c) : `<img class="${c}" src="img/ic/${n}.svg" alt="" loading="lazy">`;
   const norm = s => String(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/[.,!?;:"“”]/g, '').replace(/\s+/g, ' ').trim();
   const LONG = [["i'm", 'i am'], ["he's", 'he is'], ["she's", 'she is'], ["it's", 'it is'], ["you're", 'you are'], ["we're", 'we are'], ["they're", 'they are'], ["isn't", 'is not'], ["aren't", 'are not'], ["don't", 'do not'], ["doesn't", 'does not'], ["didn't", 'did not'], ["can't", 'cannot'], ["wasn't", 'was not'], ["weren't", 'were not'], ["i'd", 'i would'], ["what's", 'what is'], ["where's", 'where is'], ["who's", 'who is'], ["there's", 'there is']];
   const long = s => LONG.reduce((t, [a, b]) => t.replace(new RegExp(`(^| )${a}(?= |$)`, 'g'), '$1' + b), norm(s));
@@ -11,7 +13,7 @@ const Ex = (() => {
   const mix = (arr, seed) => { let x = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); const o = [...arr]; for (let i = o.length - 1; i > 0; i--) { x = (x * 1664525 + 1013904223) >>> 0; const j = x % (i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; };
 
   // "3: text" keeps the number used in the recording
-  const numbered = (li, t) => { const m = /^(\d+)[:.] /.exec(t); if (!m) return t; li.value = +m[1]; return t.slice(m[0].length); };
+  const numbered = (li, t) => { const g = /^(@\S+) /.exec(t); if (g) { li.classList.add('hasph'); li.insertAdjacentHTML('afterbegin', photo(g[1])); t = t.slice(g[0].length); } const m = /^(\d+)[:.] /.exec(t); if (!m) return t; li.value = +m[1]; return t.slice(m[0].length); };
 
   // Each builder gets (data, key, saved) and returns {body, read, mark(show), clear}
   const kinds = {
@@ -60,9 +62,9 @@ const Ex = (() => {
       const body = h('<ol class="items quiz"></ol>'), v = items.map((_, k) => sv?.[k] ?? null), rows = [];
       items.forEach(([q, ...op], k) => {
         const li = h(`<li><p></p><div class="opts"></div></li>`);
-        li.firstElementChild.innerHTML = md(numbered(li, q));
+        li.querySelector('p').innerHTML = md(numbered(li, q));
         const list = op.length === 2 && op.includes('Đúng') ? ['Đúng', 'Sai'] : mix(op, key + k);
-        list.forEach(o => { const b = h(`<button type="button" class="opt" aria-pressed="${v[k] === o}">${esc(o)}</button>`); b.onclick = () => { v[k] = o; [...li.querySelectorAll('.opt')].forEach(x => { x.setAttribute('aria-pressed', x === b); x.classList.remove('ok', 'no'); }); body.dispatchEvent(new Event('input', { bubbles: true })); }; li.lastElementChild.append(b); });
+        list.forEach(o => { const b = h(`<button type="button" class="opt" aria-pressed="${v[k] === o}">${esc(o)}</button>`); b.onclick = () => { v[k] = o; [...li.querySelectorAll('.opt')].forEach(x => { x.setAttribute('aria-pressed', x === b); x.classList.remove('ok', 'no'); }); body.dispatchEvent(new Event('input', { bubbles: true })); }; li.querySelector('.opts').append(b); });
         rows.push({ li, a: op[0] }); body.append(li);
       });
       const btns = r => [...r.li.querySelectorAll('.opt')];
@@ -75,7 +77,7 @@ const Ex = (() => {
     match({ items }, key, sv) {  // tap left, then tap right
       const body = h('<div class="match"><div></div><div></div></div>'), [L, R] = body.children, v = items.map((_, k) => sv?.[k] ?? null);
       let cur = null;
-      const right = mix(items.map(i => i[1]), key), side = t => /^:/.test(t) ? pic(t.slice(1), 'mic') : esc(t);
+      const right = mix(items.map(i => i[1]), key), side = t => /^[:@]/.test(t) ? pic(t.replace(/^:/, ''), 'mic') : esc(t);
       const lb = items.map(([a], k) => { const b = h(`<button type="button"><i></i><span>${side(a)}</span></button>`); b.onclick = () => { cur = cur === k ? null : k; draw(); }; L.append(b); return b; });
       const rb = right.map(t => { const b = h(`<button type="button"><i></i><span>${side(t)}</span></button>`); b.onclick = () => { if (cur == null) cur = v.indexOf(t) >= 0 ? v.indexOf(t) : v.indexOf(null); if (cur < 0) return; v.forEach((x, i) => { if (x === t) v[i] = null; }); v[cur] = t; cur = v.indexOf(null); if (cur < 0) cur = null; draw(); body.dispatchEvent(new Event('input', { bubbles: true })); }; R.append(b); return b; });
       function draw() {
@@ -176,6 +178,7 @@ const Ex = (() => {
       el.querySelectorAll('button').forEach(x => x.onclick = () => Media.say(x.textContent));
       return el;
     },
+    figs: b => h(`<div class="figs n${b.ids.length}">${b.ids.map(i => photo(i)).join('')}</div>`),
     audio: b => Media.audio(b.id, b.c),
     video: b => Media.video(b.id, b.c),
   };
