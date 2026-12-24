@@ -72,6 +72,7 @@ const App = (() => {
   let target;   // where to scroll once the other book has been drawn
   const visit = (u, bk, id, now) => { if (bk === now) return goTo(id); target = id; location.hash = `#u${u.n}-${bk}`; };
   const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const voices = u => Object.fromEntries([...Object.entries(u.voice || {}).map(([t, at]) => [t, ['n' + u.n, at]]), ...Object.entries(u.lines || {}).map(([t, at]) => [t, ['m' + u.n, at]])]);
   const wordlist = u => `<section class="wrap words" id="words"><header><h2>New words</h2><p>Từ mới của Unit ${u.n}, xếp theo từng phần. Từ có hình loa bấm vào là nghe được giọng đọc thật cắt từ audio và video của giáo trình. Nghe rồi chép vào vở của bạn.</p></header>${u.words.map(([i, l]) => `<div class="wg"><h3>${esc(u.sb[i].t)}<small>trang ${esc(u.sb[i].p)}</small></h3><ul>${l.map(([en, vi]) => `<li>${u.voice?.[en] ? `<button><b lang="en">${esc(en)}</b><span>${esc(vi)}</span>${SPK}</button>` : `<div><b lang="en">${esc(en)}</b><span>${esc(vi)}</span></div>`}</li>`).join('')}</ul></div>`).join('')}</section>`;
 
   function book(u, bk) {
@@ -82,7 +83,7 @@ const App = (() => {
       <section class="wrap path" aria-label="Lộ trình"><h2>Lộ trình của unit</h2><ol>${path(u).map(([k, en, vi], i) => `<li><button data-go="${k}" ${k === 'audio' || k === 'video' ? 'aria-expanded="false"' : ''}><span class="pi">${ICON[k]}</span><b>${en}</b><small>${vi}</small></button></li>`).join('')}</ol><div class="tracks" hidden></div><p class="keep">Tiến độ chỉ được lưu trên máy và trình duyệt bạn đang dùng. Đổi máy sẽ bắt đầu lại từ 0%.</p></section>
       <div class="wrap jump">${parts.map((p, i) => `<button data-i="${i}">${pic(p.i[0])}${esc(p.t)}</button>`).join('')}</div>
       <div class="wrap parts"></div>${bk === 'sb' ? wordlist(u) : ''}<nav class="wrap pn">${prev ? `<a class="btn ghost" href="${prev[0]}">${prev[1]}</a>` : '<span></span>'}<a class="btn big" href="${nxt[0]}">${nxt[1]}</a></nav></main>${foot}`;
-    const box = root.querySelector('.parts');
+    const box = root.querySelector('.parts'); Media.use(voices(u));
     parts.forEach((p, i) => {
       const el = h(`<article class="part p${i % 4}" id="part${i}"><header><div><p class="tag">${esc(p.s)} · ${BOOK[bk]} trang ${esc(p.p)}</p><h2>${esc(p.t)}</h2>${p.d ? `<p>${Ex.md(p.d)}</p>` : ''}</div><div class="stick">${p.i.map(n => pic(n)).join('')}</div></header><div class="pbody"></div></article>`);
       const add = (to, b) => { const x = Ex.build(b, keyOf(u, bk, b)); if (b.id) x.id = 'm-' + b.id; to.append(x); };
