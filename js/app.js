@@ -58,24 +58,53 @@ const App = (() => {
     root.querySelectorAll('img[data-pic]').forEach(i => watch.observe(i));
   }
 
+  // The four steps the book recommends, in its order
+  const line = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${d}</svg>`;
+  const ICON = {
+    acts: line('<path d="M6 2.5v16.2l4.1-3.7 2.6 6 3-1.3-2.6-5.9 5.6-.4z"/>'),
+    audio: line('<path d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15 8.5a5 5 0 0 1 0 7M17.7 5.8a8.8 8.8 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+    video: line('<path d="M6.5 3.5v17l14-8.5z"/>'),
+    words: line('<circle cx="4.5" cy="6" r="2"/><circle cx="4.5" cy="12" r="2"/><circle cx="4.5" cy="18" r="2"/><path d="M9.5 6H21M9.5 12H21M9.5 18H21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  };
+  const tracks = (u, k) => ['sb', 'wb'].flatMap(bk => u[bk].flatMap(p => p.b.filter(b => b.k === k).map(b => [bk, b])));
+  const path = u => [['acts', 'Activities', 'Làm bài theo sách'], ['audio', 'Audio', `${tracks(u, 'audio').length} bài nghe`], ['video', 'Video', `${tracks(u, 'video').length} video`], ['words', 'Wordlist', `${u.words.reduce((n, g) => n + g[1].length, 0)} từ mới`]];
+  const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  let target;   // where to scroll once the other book has been drawn
+  const visit = (u, bk, id, now) => { if (bk === now) return goTo(id); target = id; location.hash = `#u${u.n}-${bk}`; };
+  const wordlist = u => `<section class="wrap words" id="words"><header><h2>New words</h2><p>Từ mới của Unit ${u.n}, xếp theo từng phần. Bấm vào từ để nghe, rồi chép vào vở của bạn.</p></header>${u.words.map(([i, l]) => `<div class="wg"><h3>${esc(u.sb[i].t)}<small>trang ${esc(u.sb[i].p)}</small></h3><ul>${l.map(([en, vi]) => `<li><button><b lang="en">${esc(en)}</b><span>${esc(vi)}</span></button></li>`).join('')}</ul></div>`).join('')}</section>`;
+
   function book(u, bk) {
     const parts = u[bk], prev = bk === 'wb' ? [`#u${u.n}-sb`, 'Student’s Book'] : u.n > 1 ? [`#u${u.n - 1}-wb`, `Unit ${u.n - 1} Workbook`] : null;
     const nxt = bk === 'sb' ? [`#u${u.n}-wb`, 'Sang Workbook'] : data.units[u.n] ? [`#u${u.n + 1}-sb`, `Sang Unit ${u.n + 1}`] : ['#home', 'Về trang chính'];
     root.innerHTML = `${top()}<main style="--c:${u.c};--t:${u.t};--d:${u.d}"><section class="uhero"><div class="wrap"><div><p class="uno">Unit ${u.n}</p><h1>${esc(u.en)}</h1><p class="uvi">${esc(u.vi)}</p><ul class="goals">${u.goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div><div class="hart">${Scene.draw(u.scene)}</div></div></section>
       <nav class="tabs" aria-label="Sách"><div class="wrap">${['sb', 'wb'].map(b => `<a href="#u${u.n}-${b}" ${b === bk ? 'aria-current="page"' : ''}>${pic(b === 'sb' ? 'open-book' : 'pencil')}${BOOK[b]}<small></small></a>`).join('')}</div></nav>
+      <section class="wrap path" aria-label="Lộ trình"><h2>Lộ trình của unit</h2><ol>${path(u).map(([k, en, vi], i) => `<li><button data-go="${k}" ${k === 'audio' || k === 'video' ? 'aria-expanded="false"' : ''}><span class="pi">${ICON[k]}</span><b>${en}</b><small>${vi}</small></button></li>`).join('')}</ol><div class="tracks" hidden></div><p class="keep">Tiến độ chỉ được lưu trên máy và trình duyệt bạn đang dùng. Đổi máy sẽ bắt đầu lại từ 0%.</p></section>
       <div class="wrap jump">${parts.map((p, i) => `<button data-i="${i}">${pic(p.i[0])}${esc(p.t)}</button>`).join('')}</div>
-      <div class="wrap parts"></div><nav class="wrap pn">${prev ? `<a class="btn ghost" href="${prev[0]}">${prev[1]}</a>` : '<span></span>'}<a class="btn big" href="${nxt[0]}">${nxt[1]}</a></nav></main>${foot}`;
+      <div class="wrap parts"></div>${bk === 'sb' ? wordlist(u) : ''}<nav class="wrap pn">${prev ? `<a class="btn ghost" href="${prev[0]}">${prev[1]}</a>` : '<span></span>'}<a class="btn big" href="${nxt[0]}">${nxt[1]}</a></nav></main>${foot}`;
     const box = root.querySelector('.parts');
     parts.forEach((p, i) => {
       const el = h(`<article class="part p${i % 4}" id="part${i}"><header><div><p class="tag">${esc(p.s)} · ${BOOK[bk]} trang ${esc(p.p)}</p><h2>${esc(p.t)}</h2>${p.d ? `<p>${Ex.md(p.d)}</p>` : ''}</div><div class="stick">${p.i.map(n => pic(n)).join('')}</div></header><div class="pbody"></div></article>`);
-      const add = (to, b) => to.append(Ex.build(b, keyOf(u, bk, b)));
+      const add = (to, b) => { const x = Ex.build(b, keyOf(u, bk, b)); if (b.id) x.id = 'm-' + b.id; to.append(x); };
       if (p.st) {
         p.st.forEach(s => { const x = h(`<section class="step"><h3>${s.n ? `<i>${esc(s.n)}</i>` : ''}<span>${Ex.md(s.t)}</span></h3></section>`); s.b.forEach(b => add(x, b)); el.lastElementChild.append(x); });
         if (p.more.length) { const x = h(`<section class="extra"><h3>${pic('flexed-biceps')}<span>Luyện thêm</span></h3></section>`); p.more.forEach(b => add(x, b)); el.lastElementChild.append(x); }
       } else p.b.forEach(b => add(el.lastElementChild, b));
       box.append(el);
     });
-    root.querySelectorAll('.jump button').forEach(b => b.onclick = () => document.getElementById('part' + b.dataset.i).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
+    root.querySelectorAll('.jump button').forEach(b => b.onclick = () => goTo('part' + b.dataset.i));
+    root.querySelectorAll('.words button').forEach(b => b.onclick = () => Media.say(b.querySelector('b').textContent));
+    const list = root.querySelector('.tracks');
+    root.querySelectorAll('.path button').forEach(b => b.onclick = () => {
+      const k = b.dataset.go, open = list.dataset.k === k && !list.hidden;
+      root.querySelectorAll('.path [aria-expanded]').forEach(x => x.setAttribute('aria-expanded', x === b && !open));
+      list.hidden = true;
+      if (k === 'acts') return goTo('part0');
+      if (k === 'words') return visit(u, 'sb', 'words', bk);
+      if (open) return;
+      list.dataset.k = k; list.hidden = false;
+      list.innerHTML = tracks(u, k).map(([b2, x]) => `<button data-b="${b2}" data-id="m-${x.id}">${esc(x.c)}<small>${BOOK[b2]}</small></button>`).join('');
+      list.querySelectorAll('button').forEach(x => x.onclick = () => visit(u, x.dataset.b, x.dataset.id, bk));
+    });
     showPics();
     repaint = () => {
       root.querySelectorAll('.tabs a').forEach((a, i) => { a.lastElementChild.textContent = pct(keysOf(u, ['sb', 'wb'][i])) + '%'; });
@@ -92,6 +121,7 @@ const App = (() => {
     document.title = u ? `Unit ${u.n} ${u.en}, ${BOOK[m[2]]}` : 'Headway Beginner';
     root.querySelector('.lock').onclick = Vault.lock;
     scrollTo(0, 0);
+    if (target) { document.getElementById(target)?.scrollIntoView(); target = null; }
   }
   addEventListener('hashchange', route);
   Vault.resume().then(d => { data = ready(d); d ? route() : gate(); });
