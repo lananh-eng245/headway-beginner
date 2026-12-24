@@ -1,6 +1,6 @@
 // Turns lesson blocks into interactive exercises. Checked exercises report {score,total} to App.
 const Ex = (() => {
-  const { h, esc } = UI;
+  const { h, esc, SPK } = UI;
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
   // '@10.5' is a picture cut from the book; it is decrypted when it comes near the screen
   const photo = (r, c = '') => { const id = 'i' + r.slice(1).replace(/\W/g, '_'), [w, h] = Vault.size(id) || [4, 3]; return `<img class="ph ${c}" data-pic="${id}" width="${w}" height="${h}" alt="Hình trong sách, trang ${/\d+/.exec(r)[0]}">`; };
@@ -145,23 +145,29 @@ const Ex = (() => {
   const free = {
     note: b => h(`<aside class="note">${pic('light-bulb')}<div><h4>${md(b.t)}</h4>${b.rows.map(r => Array.isArray(r) ? `<p class="nrow">${r.map(c => `<span>${md(c)}</span>`).join('')}</p>` : `<p>${md(r)}</p>`).join('')}</div></aside>`),
     cards(b) {
-      const el = h(`<section class="ex"><h4>${md(b.t || 'Chạm vào thẻ để nghe và xem nghĩa')}</h4><div class="cards">${b.items.map(([w, vi, i]) => `<button type="button" class="card">${pic(i)}<b>${esc(w)}</b><span>${esc(vi)}</span></button>`).join('')}</div></section>`);
+      const el = h(`<section class="ex"><h4>${md(b.t || 'Chạm vào thẻ để xem nghĩa')}</h4><div class="cards">${b.items.map(([w, vi, i]) => `<button type="button" class="card">${pic(i)}<b>${esc(w)}${Media.has(w) ? SPK : ''}</b><span>${esc(vi)}</span></button>`).join('')}</div></section>`);
       el.querySelectorAll('.card').forEach((c, k) => c.onclick = () => { c.classList.toggle('flip'); Media.say(b.items[k][0]); });
       return el;
     },
     talk(b, key) {
-      const who = [...new Set(b.lines.map(l => l[0]))];
-      const el = h(`<section class="ex talk"><h4>${md(b.t)}</h4><p class="roles">Đóng vai: ${who.map(w => `<button type="button" class="chip" aria-pressed="false">${esc(w)}</button>`).join('')}<button type="button" class="btn ghost playall">Nghe cả đoạn</button></p><div class="chat">${b.lines.map(([w, t]) => `<div class="msg m${who.indexOf(w) % 2}" data-w="${esc(w)}"><b>${esc(w)}</b><button type="button">${esc(t)}</button></div>`).join('')}</div></section>`);
+      const who = [...new Set(b.lines.map(l => l[0]))], some = b.lines.some(l => Media.has(l[1]));
+      const el = h(`<section class="ex talk"><h4>${md(b.t)}</h4><p class="roles">Đóng vai: ${who.map(w => `<button type="button" class="chip" aria-pressed="false">${esc(w)}</button>`).join('')}${some ? '<button type="button" class="btn ghost playall">Luyện cả đoạn</button>' : ''}</p><p class="tip">${some ? 'Câu có hình loa là giọng thật cắt từ audio của sách. Đến câu không có loa, bạn đọc to nhé.' : 'Đoạn này không có trong audio của sách, bạn đọc to từng câu nhé.'}</p><div class="chat">${b.lines.map(([w, t]) => `<div class="msg m${who.indexOf(w) % 2}" data-w="${esc(w)}"><b>${esc(w)}</b><button type="button"${Media.has(t) ? '' : ' disabled'}><span>${esc(t)}</span>${Media.has(t) ? SPK : ''}</button></div>`).join('')}</div></section>`);
       const ms = [...el.querySelectorAll('.msg')];
-      ms.forEach((m, i) => m.lastElementChild.onclick = () => { m.classList.remove('hide'); Media.say(b.lines[i][1]); });
-      el.querySelectorAll('.roles .chip').forEach(c => c.onclick = () => { const on = c.getAttribute('aria-pressed') !== 'true'; el.querySelectorAll('.roles .chip').forEach(x => x.setAttribute('aria-pressed', on && x === c)); ms.forEach(m => m.classList.toggle('hide', on && m.dataset.w === c.textContent)); App.save(key, { done: 1 }); });
-      el.querySelector('.playall').onclick = () => { const go = i => { ms.forEach((m, j) => m.classList.toggle('now', i === j)); if (i < ms.length && el.isConnected) Media.say(b.lines[i][1], () => go(i + 1)); }; go(0); App.save(key, { done: 1 }); };
+      const hide = (m, on, i) => { m.classList.toggle('hide', on); m.lastElementChild.disabled = !on && !Media.has(b.lines[i][1]); };   // a silent line can be tapped only to uncover it
+      ms.forEach((m, i) => m.lastElementChild.onclick = () => { hide(m, false, i); Media.say(b.lines[i][1]); });
+      el.querySelectorAll('.roles .chip').forEach(c => c.onclick = () => { const on = c.getAttribute('aria-pressed') !== 'true'; el.querySelectorAll('.roles .chip').forEach(x => x.setAttribute('aria-pressed', on && x === c)); ms.forEach((m, i) => hide(m, on && m.dataset.w === c.textContent, i)); App.save(key, { done: 1 }); });
+      const all = el.querySelector('.playall');
+      if (all) all.onclick = () => {
+        if (all.classList.contains('on')) return Media.stop();
+        Media.run(b.lines.map(l => l[1]), i => { ms.forEach((m, j) => m.classList.toggle('now', i === j)); all.classList.toggle('on', i >= 0); all.textContent = i < 0 ? 'Luyện cả đoạn' : 'Dừng'; });
+        App.save(key, { done: 1 });
+      };
       el.append(Media.recorder());
       return el;
     },
     speak(b, key) {
-      const el = h(`<section class="ex speak"><h4>${md(b.t)}</h4><ul>${b.items.map(q => `<li>${pic('speech-balloon')}<button type="button">${esc(q)}</button></li>`).join('')}</ul>${b.hint ? `<details><summary>Gợi ý trả lời</summary><p>${md(b.hint)}</p></details>` : ''}</section>`);
-      el.querySelectorAll('li button').forEach((x, i) => x.onclick = () => Media.say(b.items[i]));
+      const el = h(`<section class="ex speak"><h4>${md(b.t)}</h4><ul>${b.items.map(q => `<li>${pic('speech-balloon')}${Media.has(q) ? `<button type="button">${esc(q)}${SPK}</button>` : `<span>${esc(q)}</span>`}</li>`).join('')}</ul>${b.hint ? `<details><summary>Gợi ý trả lời</summary><p>${md(b.hint)}</p></details>` : ''}</section>`);
+      el.querySelectorAll('li button').forEach(x => x.onclick = () => Media.say(x.textContent));
       const d = h('<button class="btn">Mình nói xong rồi</button>'); const mark = () => { d.textContent = 'Đã luyện nói'; d.classList.add('done'); };
       if (App.saved(key)?.done) mark(); d.onclick = () => { mark(); App.save(key, { done: 1 }); };
       el.append(Media.recorder(), d);
@@ -173,11 +179,7 @@ const Ex = (() => {
       t.value = App.saved(key)?.v || ''; n(); t.oninput = () => App.save(key, { v: t.value, done: n() >= 8 ? 1 : 0 });
       return el;
     },
-    read(b) {
-      const el = h(`<article class="read"><h4>${md(b.t)}</h4><p>${b.text.split(/(?<=[.!?]) /).map(s => `<button type="button">${esc(s)}</button>`).join(' ')}</p><small>Chạm vào câu để nghe đọc</small></article>`);
-      el.querySelectorAll('button').forEach(x => x.onclick = () => Media.say(x.textContent));
-      return el;
-    },
+    read: b => h(`<article class="read"><h4>${md(b.t)}</h4><p>${esc(b.text)}</p></article>`),
     figs: b => h(`<div class="figs n${b.ids.length}">${b.ids.map(i => photo(i)).join('')}</div>`),
     audio: b => Media.audio(b.id, b.c),
     video: b => Media.video(b.id, b.c),

@@ -1,6 +1,6 @@
 // Screens and progress. Routes: #home, #u3-sb, #u3-wb
 const App = (() => {
-  const { h, esc } = UI, pic = (n, c = '') => `<img class="${c}" src="img/ic/${n}.svg" alt="">`;
+  const { h, esc, SPK } = UI, pic = (n, c = '') => `<img class="${c}" src="img/ic/${n}.svg" alt="">`;
   const root = document.getElementById('app'), LS = 'hwb.progress2';
   let data, prog = {};
   try { prog = JSON.parse(Vault.store.get(LS)) || {}; } catch {}
@@ -71,7 +71,6 @@ const App = (() => {
   const goTo = id => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   let target;   // where to scroll once the other book has been drawn
   const visit = (u, bk, id, now) => { if (bk === now) return goTo(id); target = id; location.hash = `#u${u.n}-${bk}`; };
-  const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const voices = u => Object.fromEntries([...Object.entries(u.voice || {}).map(([t, at]) => [t, ['n' + u.n, at]]), ...Object.entries(u.lines || {}).map(([t, at]) => [t, ['m' + u.n, at]])]);
   const wordlist = u => `<section class="wrap words" id="words"><header><h2>New words</h2><p>Từ mới của Unit ${u.n}, xếp theo từng phần. Từ có hình loa bấm vào là nghe được giọng đọc thật cắt từ audio và video của giáo trình. Nghe rồi chép vào vở của bạn.</p></header>${u.words.map(([i, l]) => `<div class="wg"><h3>${esc(u.sb[i].t)}<small>trang ${esc(u.sb[i].p)}</small></h3><ul>${l.map(([en, vi]) => `<li>${u.voice?.[en] ? `<button><b lang="en">${esc(en)}</b><span>${esc(vi)}</span>${SPK}</button>` : `<div><b lang="en">${esc(en)}</b><span>${esc(vi)}</span></div>`}</li>`).join('')}</ul></div>`).join('')}</section>`;
 

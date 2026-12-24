@@ -1,11 +1,12 @@
 // Audio and video players. A track is fetched and decrypted when it scrolls into view.
 const Media = (() => {
   const { h, esc } = window.UI = {
+    SPK: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     esc: s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; },
   };
   let live = null;
-  const stopOthers = m => { if (m) halt(true); if (live && live !== m) live.pause(); live = m; try { speechSynthesis.cancel(); } catch {} };
+  const stopOthers = m => { bump(); if (m) halt(true); if (live && live !== m) live.pause(); live = m; };
   const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); e.target._load?.(); } }), { rootMargin: '300px' });
   const mmss = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
   const RATES = [1, .85, .7, 1.2];
@@ -50,27 +51,12 @@ const Media = (() => {
     return el;
   }
 
-  // Model pronunciation for words and dialogue lines, spoken by the browser.
-  let voice;
-  const pick = () => { try { const v = speechSynthesis.getVoices(); voice = v.find(x => /en-GB/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)); } catch {} };
-  try { pick(); speechSynthesis.addEventListener('voiceschanged', pick); } catch {}
-  function say(t, done) {
-    try {
-      if (live) live.pause();
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t.replace(/_+/g, ' '));
-      u.lang = 'en-GB'; if (voice) u.voice = voice; u.rate = .85; u.onend = u.onerror = () => done?.();
-      speechSynthesis.speak(u);
-    } catch { done?.(); }
-  }
-
   // A word read by a speaker: all words of a unit are in one track, at = [start, length] in seconds.
   const tracks = new Map(); let word, timer, book;
   // Ends the running clip. done(true) means it was cut short, so a "play all" does not go on.
   const halt = cut => { clearTimeout(timer); const a = word; word = null; if (!a) return; a.pause(); const d = a.done; a.done = null; d?.(cut); };
   async function clip(id, at, done) {
     if (live) live.pause();
-    try { speechSynthesis.cancel(); } catch {}
     halt(true);
     if (!tracks.has(id)) { const a = new Audio(); a.preload = 'auto'; tracks.set(id, a); a.ready = Vault.media(id).then(u => new Promise((ok, no) => { a.onloadedmetadata = ok; a.onerror = no; a.src = u; })); a.ready.catch(() => tracks.delete(id)); }
     const a = word = tracks.get(id), mine = a.done = cut => done?.(cut);
@@ -81,9 +67,25 @@ const Media = (() => {
   }
   // Voices of the open unit: { text: [track, [start, length]] }
   const use = m => { book = m; };
-  // A line in the lesson: the course's own recording when there is one, else the browser's voice.
-  let turn = 0;
-  const speak = (t, done) => { const n = ++turn, next = cut => { if (cut !== true && n === turn) done?.(); }, v = book?.[t]; if (v) return clip(v[0], v[1], next); halt(true); say(t, () => next()); };
+  // Only the course's own recordings are played. A line without one is silent, for the learner to read aloud.
+  const has = t => !!book?.[t];
+  let turn = 0, ended;
+  const bump = () => { const e = ended; ended = null; turn++; e?.(); return turn; };
+  const say = t => { bump(); if (has(t)) clip(...book[t]); else halt(true); };
+  // Goes through a dialogue: recorded lines are played, the others are lit long enough to be read aloud. mark(-1) = over.
+  function run(lines, mark) {
+    if (live) live.pause();
+    halt(true);
+    const n = bump(); ended = () => mark(-1);
+    const go = i => {
+      if (n !== turn) return;
+      if (i >= lines.length) return bump();
+      mark(i);
+      if (has(lines[i])) clip(...book[lines[i]], cut => { if (n === turn) cut === true ? bump() : go(i + 1); });
+      else setTimeout(() => go(i + 1), 900 + 420 * lines[i].split(' ').length);
+    };
+    go(0);
+  }
 
   function recorder() {
     const el = h('<div class="rec"><button class="btn ghost"><img src="img/ic/studio-microphone.svg" alt="">Ghi âm giọng của mình</button><audio controls hidden></audio></div>');
@@ -101,6 +103,6 @@ const Media = (() => {
     };
     return el;
   }
-  const stop = () => { turn++; live?.pause(); live = null; halt(true); try { speechSynthesis.cancel(); } catch {} };
-  return { audio, video, say: speak, clip, use, recorder, stop };
+  const stop = () => { bump(); live?.pause(); live = null; halt(true); };
+  return { audio, video, say, has, run, clip: (...a) => { bump(); clip(...a); }, use, recorder, stop };
 })();
