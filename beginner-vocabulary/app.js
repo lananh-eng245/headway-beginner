@@ -241,7 +241,7 @@ function speakHTML(q){
  const words=q.text.split(' ').map(w=>`<span class="sw">${esc(w)}</span>`).join(' ');
  const bub=q.ask?`<div class="sbub">${va?smallSpk(q.ask):''}<div><b class="w">${esc(q.ask)}</b><small>${esc(q.askvi)}</small></div></div>`:'';
  return head(q.ask?'Answer the question.':v?'Repeat after me.':'Read aloud.',q.ask?'Đọc to câu trả lời.':v?'Nghe mẫu rồi bấm mic, đọc to theo.':'Bấm mic rồi đọc to.','NÓI')+
- `<div class="spkwrap">${bub}<div class="sline2 ${q.kind==='word'?'wbig':''}">${q.p?`<span class="spic">${picN(q.p)}</span>`:''}<div class="stx">${v?`<div class="say" style="margin:0 0 6px;justify-content:flex-start">${spkIn(q.text)}</div>`:''}<div class="sws w">${words}</div><div class="qvi" style="margin:4px 0 0">${esc(q.vi)}</div></div></div></div>
+ `<div class="spkwrap">${bub}<div class="sline2 ${q.kind==='word'?'wbig':''}">${q.p?`<span class="spic">${picN(q.p)}</span>`:''}<div class="stx">${v?`<div class="say" style="margin:0 0 6px;justify-content:flex-start">${spkIn(q.text)}</div>`:''}<div class="sws w"${q.kind==='word'?` style="font-size:min(34px,calc((100vw - 175px)/${(.58*Math.max(...q.text.split(' ').map(w=>w.length))).toFixed(2)}))"`:''}>${words}</div><div class="qvi" style="margin:4px 0 0">${esc(q.vi)}</div></div></div></div>
  <div class="micbox"><div class="live" id="live" hidden><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span id="liveT">Đang nghe bạn nói...</span></div><button class="micb" id="micb" aria-label="Bấm để nói">${MICS}<span id="micT">BẤM ĐỂ NÓI</span></button><div class="sres" id="sres"></div>
  <div id="recbox" hidden></div><button class="link cant" id="cantb">Không nói được lúc này</button></div>`}
 let REC=null;
