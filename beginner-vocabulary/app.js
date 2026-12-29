@@ -15,7 +15,7 @@ const letters=s=>plain(s).toLowerCase().replace(/[^a-z]/g,'');
 
 /* pictures: icon name, '#11' a number, 'c:tháng 1' a calendar page, 'o:#fff' a colour */
 const svgUri=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
-const numSvg=n=>svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="6" y="10" width="88" height="80" rx="20" fill="#ffc93c"/><rect x="6" y="10" width="88" height="72" rx="20" fill="#ffdf7e"/><text x="50" y="63" text-anchor="middle" font-family="Nunito,Arial" font-weight="900" font-size="${n.length>2?38:46}" fill="#5a3d00">${esc(n)}</text></svg>`);
+const numSvg=n=>svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="6" y="10" width="88" height="80" rx="20" fill="#ffc93c"/><rect x="6" y="10" width="88" height="72" rx="20" fill="#ffdf7e"/><text x="50" y="63" text-anchor="middle" font-family="Nunito,Arial" font-weight="900" font-size="${n.length>8?15:n.length>4?20:n.length>3?30:n.length>2?38:46}" fill="#5a3d00">${esc(n)}</text></svg>`);
 function calSvg(l){const f=l.length>9?14:l.length>7?16:20;return svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="8" y="14" width="84" height="78" rx="12" fill="#fff" stroke="#d7e6cc" stroke-width="3"/><path d="M8 26a12 12 0 0 1 12-12h60a12 12 0 0 1 12 12v12H8z" fill="#ff5a5f"/><rect x="26" y="6" width="7" height="16" rx="3.5" fill="#53694f"/><rect x="67" y="6" width="7" height="16" rx="3.5" fill="#53694f"/><text x="50" y="71" text-anchor="middle" font-family="Nunito,Arial" font-weight="900" font-size="${f}" fill="#1c3a1e">${esc(l)}</text></svg>`)}
 const colSvg=c=>svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 8c22 0 40 15 40 36 0 24-20 22-22 34-2 10-10 14-20 14C26 92 10 74 10 50S28 8 50 8z" fill="${c}" stroke="#1c3a1e" stroke-opacity=".25" stroke-width="3"/></svg>`);
 const src=p=>p[0]==='#'?numSvg(p.slice(1)):p.startsWith('c:')?calSvg(p.slice(2)):p.startsWith('o:')?colSvg(p.slice(2)):'ic/'+p+'.svg';
@@ -394,7 +394,7 @@ function render(q){
   h=head(v?'Listen and write.':'Write the word.',v?'Nghe rồi viết từ.':'Viết từ tiếng Anh có nghĩa là:','VIẾT')+`<div class="hero">${pic(q.k)}${spkBtns(tk,'margin:0')}</div>${meaning(q.k)}<div class="hint">${[...plain(tk)].map((c,i)=>/[a-z]/i.test(c)?`<span class="${!v&&i===0?'l1 w':''}">${!v&&i===0?esc(c):''}</span>`:'<span class="sp"></span>').join('')}</div><input class="typein" id="typein" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Viết từ" placeholder="Viết ở đây"><button class="link" id="hintb">Gợi ý chữ đầu</button>`;
   auto=tk;L.typeAns=tk;L.check=()=>({ok:typeOk($('typein').value,tk),ans:tk});break;
  case 'sFill':
-  h=head('Complete the sentence.','Chọn từ đúng để điền vào câu.','MẪU CÂU')+`<div class="hero">${picN(q.s.p)}</div>`+(q.s.q?`<div class="qline w"><span>${esc(q.s.q)}</span></div>`:'')+blankS(q.s)+optText(q.o.map(t=>[t,t]),'one');
+  h=head('Complete the sentence.','Chọn từ đúng để điền vào câu.','MẪU CÂU')+`<div class="hero">${picN(q.s.p)}</div>`+(q.s.q?`<div class="qline w">${has(q.s.q,q.s.u)?smallSpk(q.s.q):""}<span>${esc(q.s.q)}</span></div>`:'')+blankS(q.s)+optText(q.o.map(t=>[t,t]),'one');
   L.right=q.s.b;L.onSel=x=>{$('mblank').textContent=x};L.check=()=>({ok:L.sel===q.s.b,ans:q.s.en,sayAns:q.s.en});break;
  case 'sListen':
   h=head('Listen and choose.','Nghe rồi chọn câu bạn nghe được.','NGHE CÂU')+spkBtns(q.s.en)+optText(q.o.map(t=>[t,t]),'one');
